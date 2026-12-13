@@ -74,12 +74,13 @@ static void bcol(float *c) {
     if (R() < .2f) { c[0] = .5f + R() * .15f; c[1] = .3f; c[2] = .26f; }
     else { float g = .3f + .35f * R(); c[0] = g; c[1] = g + .03f; c[2] = g + .08f; }
 }
+static float lowmul = 1.f; /* height multiplier for outer-borough / Jersey City blocks */
 static float hgt(float x, float z, int low) {
     (void)x;
-    if (low) return 8 + R() * R() * 40;
+    if (low) return lowmul * (12 + R() * R() * 90 + (R() < .05f ? R() * 160 : 0));
     float a = (z - 200) / 450, b = (z + 3500) / 350;
     float m = expf(-a * a), d = expf(-b * b);
-    return 14 + R() * 35 + R() * R() * (220 * m + 200 * d) + (R() < .1f ? R() * 40 : 0);
+    return 25 + R() * 60 + R() * R() * (620 * m + 560 * d) + (R() < .12f ? R() * 90 : 0);
 }
 static const float SPOTS[3][2] = { { 20, 0 }, { 60, 130 }, { -10, -3500 } };
 static int nearspot(float x, float z) {
@@ -120,16 +121,24 @@ static void build_world(void) {
         fquad(cx - 25, cz - 20, cx + 25, cz + 20, park ? 2.f : 1.f, park ? PK : GR, 1);
         if (park || nearspot(cx, cz)) continue;
         float c[3]; bcol(c);
-        addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, hgt(cx, cz, 0), c, 1, 1, R() * 8, R());
+        float h = hgt(cx, cz, 0);
+        if (h > 130) { /* skyscraper with setbacks */
+            float t[9] = { 20, 15, h * .55f, 14, 11, h * .82f, 8, 6, h };
+            tower(cx, cz, t, 3, c);
+        } else addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, h, c, 1, 1, R() * 8, R());
     }
-    region(600, 1700, -3800, -300, .9f, 120);    /* Brooklyn */
-    region(600, 2200, -300, 3600, .88f, 140);    /* Queens */
-    region(-350, 900, 4300, 5700, .88f, 110);    /* The Bronx */
-    region(-1500, -600, -4600, -3300, .8f, 100); /* Staten Island */
+    lowmul = 1.f;
+    region(600, 2500, -3900, -300, .92f, 120);    /* Brooklyn */
+    region(600, 3200, -300, 3800, .9f, 140);      /* Queens */
+    region(-500, 1400, 4300, 6000, .9f, 110);     /* The Bronx */
+    region(-2100, -600, -4700, -3300, .85f, 100); /* Staten Island */
+    lowmul = 2.4f;
+    region(-1800, -600, -1500, 3000, .92f, 100);  /* Jersey City / New Jersey (taller) */
+    lowmul = 1.f;
     /* landmarks */
-    const float esb[12] = { 18, 14, 80, 12, 9, 290, 6, 4.5f, 340, 1.5f, 1.5f, 400 };
-    const float chr[12] = { 12, 12, 200, 8, 8, 270, 4, 4, 300, 1, 1, 330 };
-    const float wtc[6] = { 15, 15, 420, 1.5f, 1.5f, 540 };
+    const float esb[12] = { 18, 14, 150, 12, 9, 500, 6, 4.5f, 620, 1.5f, 1.5f, 740 };
+    const float chr[12] = { 12, 12, 300, 8, 8, 450, 4, 4, 520, 1, 1, 590 };
+    const float wtc[6] = { 15, 15, 720, 1.5f, 1.5f, 980 };
     const float cesb[3] = { .78f, .76f, .7f }, cchr[3] = { .82f, .84f, .88f }, cwtc[3] = { .65f, .78f, .9f };
     tower(20, 0, esb, 4, cesb); tower(60, 130, chr, 4, cchr); tower(-10, -3500, wtc, 2, cwtc);
     const float bb[2] = { 400, 530 }, mb[2] = { 440, 550 }, qb[2] = { 430, 520 };
@@ -152,10 +161,11 @@ static const char *zone(float x, float z) {
     float lx = x * cA + z * sA, lz = -x * sA + z * cA;
     float hw = lz < -3200 ? 400 * (.45f + .55f * (lz + 4000) / 800) : 400;
     if (lz > -4000 && lz < 4000 && fabsf(lx) < hw) return "Manhattan";
-    if (lx > 600 && lz > -3800 && lz < -300) return "Brooklyn";
-    if (lx > 600 && lz >= -300 && lz < 3600) return "Queens";
-    if (lx > -350 && lx < 900 && lz > 4300 && lz < 5700) return "The Bronx";
-    if (lx < -600 && lx > -1500 && lz > -4600 && lz < -3300) return "Staten Island";
+    if (lx > 600 && lz > -3900 && lz < -300) return "Brooklyn";
+    if (lx > 600 && lz >= -300 && lz < 3800) return "Queens";
+    if (lx > -500 && lx < 1400 && lz > 4300 && lz < 6000) return "The Bronx";
+    if (lx < -600 && lx > -2100 && lz > -4700 && lz < -3300) return "Staten Island";
+    if (lx < -600 && lx > -1800 && lz > -1500 && lz < 3000) return "New Jersey";
     return "Over the water";
 }
 
@@ -257,12 +267,12 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
     free(FL.d); free(SD.d);
     glDisableClientState(GL_VERTEX_ARRAY); glDisableClientState(GL_COLOR_ARRAY);
-    glFogi(GL_FOG_MODE, GL_EXP2); glFogf(GL_FOG_DENSITY, .00028f);
+    glFogi(GL_FOG_MODE, GL_EXP2); glFogf(GL_FOG_DENSITY, .00020f);
 
     { HMODULE h = LoadLibraryA("xinput1_4.dll"); if (!h) h = LoadLibraryA("xinput1_3.dll"); if (!h) h = LoadLibraryA("xinput9_1_0.dll");
       if (h) xget = (XGS)(void *)GetProcAddress(h, "XInputGetState"); }
 
-    rotp(0, -300, &px, &pz); py = 320; yaw = atan2f(-sA, -cA); pitch = -.15f;
+    rotp(0, -300, &px, &pz); py = 800; yaw = atan2f(-sA, -cA); pitch = -.15f;
     LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq); QueryPerformanceCounter(&t0);
     int fr = 0; char l1[128], l2[200];
 
@@ -288,7 +298,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
         if (fast && fw == 0) fw = 1;
         if (fw > 1) fw = 1; if (fw < -1) fw = -1; if (st > 1) st = 1; if (st < -1) st = -1; if (ud > 1) ud = 1; if (ud < -1) ud = -1;
         if (pitch > 1.5f) pitch = 1.5f; if (pitch < -1.5f) pitch = -1.5f;
-        float spd = fast ? 400.f : 110.f;
+        float spd = fast ? 600.f : 140.f;
         float sy = sinf(yaw), cy = cosf(yaw), sp = sinf(pitch), cp = cosf(pitch);
         float tx = cp * sy * fw * spd + cy * st * spd, ty = sp * fw * spd + ud * spd * .7f, tz = -cp * cy * fw * spd + sy * st * spd;
         float k = dt * 2.5f; if (k > 1) k = 1;
@@ -297,7 +307,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
         if (!hit(px, py + vy * dt, pz)) py += vy * dt; else vy = 0;
         if (!hit(px, py, pz + vz * dt)) pz += vz * dt; else vz = 0;
         if (py < 3) { py = 3; if (vy < 0) vy = 0; }
-        if (py > 3000) { py = 3000; if (vy > 0) vy = 0; }
+        if (py > 5000) { py = 5000; if (vy > 0) vy = 0; }
         float sv2 = sqrtf(vx * vx + vy * vy + vz * vz);
 
         glViewport(0, 0, W, Hh);
