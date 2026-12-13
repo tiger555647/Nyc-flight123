@@ -334,4 +334,175 @@ static void sky(void) {
             float a = j * 2.f * PI / 24.f;
             for (int k = 0; k < 2; k++) {
                 float e = k ? e1 : e0, t = e < 0 ? 0 : sqrtf(e / 1.5708f); if (t > 1) t = 1;
-                glColor3f(hz[0] + (zn[0] - hz[0]) * t, hz[1] + (
+                glColor3f(hz[0] + (zn[0] - hz[0]) * t, hz[1] + (zn[1] - hz[1]) * t, hz[2] + (zn[2] - hz[2]) * t);
+                glVertex3f(9000 * cosf(e) * sinf(a), 9000 * sinf(e), -9000 * cosf(e) * cosf(a));
+            }
+        }
+        glEnd();
+    }
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); /* soft clouds */
+    for (int q = 0; q < 28; q++) {
+        float az = q * 2.3999f, el = .12f + .55f * (float)((q * 37) % 100) / 100.f, sz = .09f + .07f * (float)((q * 53) % 10) / 10.f;
+        for (int b = 0; b < 6; b++) {
+            float baz = az + (b - 2.5f) * sz * .9f / cosf(el), bel = el + (float)((b * 7) % 3 - 1) * sz * .25f, r = sz * (.7f + .15f * (float)((b * 5) % 3));
+            glBegin(GL_TRIANGLE_FAN);
+            glColor4f(1, 1, 1, .8f); glVertex3f(9000 * cosf(bel) * sinf(baz), 9000 * sinf(bel), -9000 * cosf(bel) * cosf(baz));
+            glColor4f(1, 1, 1, 0);
+            for (int j = 0; j <= 12; j++) {
+                float t = j * 2.f * PI / 12.f, ea = baz + r * cosf(t) / cosf(bel), ee = bel + r * sinf(t) * .45f;
+                glVertex3f(9000 * cosf(ee) * sinf(ea), 9000 * sinf(ee), -9000 * cosf(ee) * cosf(ea));
+            }
+            glEnd();
+        }
+    }
+    glDisable(GL_BLEND);
+    { /* sun disc */
+        const float cx = 5400.f, cy = 4300.f, cz = -5400.f; /* direction (.6,.48,-.6) * 9000 */
+        glColor3f(1.f, .97f, .85f);
+        glBegin(GL_TRIANGLE_FAN); glVertex3f(cx, cy, cz);
+        for (int j = 0; j <= 16; j++) { float a = j * 2.f * PI / 16.f; glVertex3f(cx + 330 * cosf(a) * .8f + 330 * sinf(a) * .0f, cy + 330 * sinf(a) * .8f, cz + 330 * cosf(a) * .6f); }
+        glEnd();
+    }
+    glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE);
+}
+
+/* ---------- input / state ---------- */
+static int key[256], run = 1, drag, mx, my, cruise;
+static float yaw, pitch, px, py, pz, vx, vy, vz;
+typedef struct { DWORD pk; WORD b; BYTE lt, rt; SHORT lx, ly, rx, ry; } XS;
+typedef DWORD(WINAPI *XGS)(DWORD, XS *);
+static XGS xget;
+
+static LRESULT CALLBACK wp(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_KEYDOWN:
+        if (w < 256) { if (!(l & (1 << 30))) { if (w == 'F') cruise ^= 1; if (w == VK_ESCAPE) run = 0; } key[w] = 1; }
+        return 0;
+    case WM_KEYUP: if (w < 256) key[w] = 0; return 0;
+    case WM_LBUTTONDOWN: drag = 1; mx = (short)LOWORD(l); my = (short)HIWORD(l); SetCapture(h); return 0;
+    case WM_LBUTTONUP: drag = 0; ReleaseCapture(); return 0;
+    case WM_MOUSEMOVE:
+        if (drag) {
+            int x = (short)LOWORD(l), y = (short)HIWORD(l);
+            yaw += (x - mx) * .005f; pitch -= (y - my) * .005f;
+            if (pitch > 1.5f) pitch = 1.5f; if (pitch < -1.5f) pitch = -1.5f;
+            mx = x; my = y;
+        }
+        return 0;
+    case WM_CLOSE: case WM_DESTROY: run = 0; PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcA(h, m, w, l);
+}
+static GLuint fontBase;
+static void text(int x, int y, const char *s) {
+    glColor3f(0, 0, 0); glRasterPos2i(x + 1, y - 1); glListBase(fontBase - 32); glCallLists((GLsizei)strlen(s), GL_UNSIGNED_BYTE, s);
+    glColor3f(1, 1, 1); glRasterPos2i(x, y); glCallLists((GLsizei)strlen(s), GL_UNSIGNED_BYTE, s);
+}
+
+int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
+    (void)hp; (void)cmd; (void)show;
+    int W = GetSystemMetrics(SM_CXSCREEN), Hh = GetSystemMetrics(SM_CYSCREEN);
+    WNDCLASSA wc; memset(&wc, 0, sizeof wc);
+    wc.lpfnWndProc = wp; wc.hInstance = hi; wc.lpszClassName = "NYCFlight"; wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    RegisterClassA(&wc);
+    HWND hw = CreateWindowExA(0, "NYCFlight", "NYC Flight", WS_POPUP | WS_VISIBLE, 0, 0, W, Hh, NULL, NULL, hi, NULL);
+    HDC dc = GetDC(hw);
+    PIXELFORMATDESCRIPTOR pfd; memset(&pfd, 0, sizeof pfd);
+    pfd.nSize = sizeof pfd; pfd.nVersion = 1; pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA; pfd.cColorBits = 32; pfd.cDepthBits = 24; pfd.iLayerType = PFD_MAIN_PLANE;
+    int pf = ChoosePixelFormat(dc, &pfd);
+    if (!pf || !SetPixelFormat(dc, pf, &pfd)) { MessageBoxA(NULL, "Could not set up OpenGL.", "NYC Flight", MB_OK); return 1; }
+    HGLRC rc = wglCreateContext(dc); wglMakeCurrent(dc, rc);
+
+    HFONT f = CreateFontA(-20, 0, 0, 0, FW_BOLD, 0, 0, 0, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Arial");
+    SelectObject(dc, f); fontBase = glGenLists(96); wglUseFontBitmaps(dc, 32, 96, fontBase);
+
+    build_world();
+    GLuint ta[3], tb[3]; make_textures(ta, tb);
+    float fog[4] = { .84f, .8f, .78f, 1 }, blk[4] = { 0, 0, 0, 1 };
+    glClearColor(fog[0], fog[1], fog[2], 1); glEnable(GL_DEPTH_TEST);
+    GLuint lists = glGenLists(4);
+    compile_lists(lists); /* hand-built NYC */
+    glFogi(GL_FOG_MODE, GL_EXP2); glFogf(GL_FOG_DENSITY, .0005f);
+
+    { HMODULE h = LoadLibraryA("xinput1_4.dll"); if (!h) h = LoadLibraryA("xinput1_3.dll"); if (!h) h = LoadLibraryA("xinput9_1_0.dll");
+      if (h) xget = (XGS)(void *)GetProcAddress(h, "XInputGetState"); }
+
+    rotp(0, -300, &px, &pz); py = 800; yaw = atan2f(-sA, -cA); pitch = -.15f;
+    stream_chunks(px, pz, 1000); /* endless city around the player */
+    LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq); QueryPerformanceCounter(&t0);
+    int fr = 0; char l1[128], l2[200];
+
+    while (run) {
+        MSG m; while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) run = 0; TranslateMessage(&m); DispatchMessageA(&m); }
+        QueryPerformanceCounter(&t1);
+        float dt = (float)((double)(t1.QuadPart - t0.QuadPart) / (double)fq.QuadPart); t0 = t1; if (dt > .05f) dt = .05f;
+
+        float fw = (key['W'] ? 1.f : 0) - (key['S'] ? 1.f : 0) + (cruise ? 1.f : 0), st = (key['D'] ? 1.f : 0) - (key['A'] ? 1.f : 0);
+        float ud = (key[VK_SPACE] ? 1.f : 0) - ((key['C'] || key[VK_CONTROL]) ? 1.f : 0);
+        int fast = key[VK_SHIFT];
+        yaw += ((key[VK_RIGHT] ? 1.f : 0) - (key[VK_LEFT] ? 1.f : 0)) * dt * 1.6f;
+        pitch += ((key[VK_UP] ? 1.f : 0) - (key[VK_DOWN] ? 1.f : 0)) * dt * 1.2f;
+        if (xget) {
+            XS s; memset(&s, 0, sizeof s);
+            if (xget(0, &s) == 0) {
+                float lx = s.lx / 32768.f, ly = s.ly / 32768.f, rx = s.rx / 32768.f, ry = s.ry / 32768.f;
+                if (fabsf(lx) > .2f) st += lx; if (fabsf(ly) > .2f) fw += ly;
+                if (fabsf(rx) > .2f) yaw += rx * dt * 2.2f; if (fabsf(ry) > .2f) pitch += ry * dt * 1.5f;
+                if (s.b & 0x1200) ud += 1; if (s.b & 0x2100) ud -= 1; if (s.rt > 100) { fast = 1; if (fw < 1) fw = 1; }
+            }
+        }
+        if (fast && fw == 0) fw = 1;
+        if (fw > 1) fw = 1; if (fw < -1) fw = -1; if (st > 1) st = 1; if (st < -1) st = -1; if (ud > 1) ud = 1; if (ud < -1) ud = -1;
+        if (pitch > 1.5f) pitch = 1.5f; if (pitch < -1.5f) pitch = -1.5f;
+        float spd = fast ? 600.f : 140.f;
+        float sy = sinf(yaw), cy = cosf(yaw), sp = sinf(pitch), cp = cosf(pitch);
+        float tx = cp * sy * fw * spd + cy * st * spd, ty = sp * fw * spd + ud * spd * .7f, tz = -cp * cy * fw * spd + sy * st * spd;
+        float k = dt * 2.5f; if (k > 1) k = 1;
+        vx += (tx - vx) * k; vy += (ty - vy) * k; vz += (tz - vz) * k;
+        if (!hit(px + vx * dt, py, pz)) px += vx * dt; else vx = 0;
+        if (!hit(px, py + vy * dt, pz)) py += vy * dt; else vy = 0;
+        if (!hit(px, py, pz + vz * dt)) pz += vz * dt; else vz = 0;
+        if (py < 3) { py = 3; if (vy < 0) vy = 0; }
+        if (py > 5000) { py = 5000; if (vy > 0) vy = 0; }
+        float sv2 = sqrtf(vx * vx + vy * vy + vz * vz);
+
+        stream_chunks(px, pz, 1);
+        cull_chunks(px, pz, yaw);
+        int nycnear;
+        { float lx = px * cA + pz * sA, lz = -px * sA + pz * cA; nycnear = lx > -6800 && lx < 7800 && lz > -9500 && lz < 10600; }
+        glViewport(0, 0, W, Hh);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glMatrixMode(GL_PROJECTION); glLoadIdentity();
+        { float fov = 1.0f + (sv2 / 1200.f > .35f ? .35f : sv2 / 1200.f), nr = 2, t = nr * tanf(fov * .5f), r = t * (float)W / (float)Hh;
+          glFrustum(-r, r, -t, t, nr, 30000); }
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        glRotatef(-pitch * 57.29578f, 1, 0, 0); glRotatef(yaw * 57.29578f, 0, 1, 0);
+        sky();
+        glTranslatef(-px, -py, -pz);
+        glEnable(GL_FOG); glFogfv(GL_FOG_COLOR, fog);
+        glDisable(GL_TEXTURE_2D); if (nycnear) glCallList(lists); draw_sub(0);
+        glEnable(GL_TEXTURE_2D);
+        for (int s = 0; s < 3; s++) { glBindTexture(GL_TEXTURE_2D, ta[s]); if (nycnear) glCallList(lists + 1 + s); draw_sub(1 + s); }
+        /* glowing windows pass */
+        glFogfv(GL_FOG_COLOR, blk);
+        glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthFunc(GL_LEQUAL); glDepthMask(GL_FALSE);
+        for (int s = 0; s < 3; s++) { glBindTexture(GL_TEXTURE_2D, tb[s]); if (nycnear) glCallList(lists + 1 + s); draw_sub(1 + s); }
+        glDepthMask(GL_TRUE); glDepthFunc(GL_LESS); glDisable(GL_BLEND);
+        /* HUD */
+        glDisable(GL_FOG); glDisable(GL_TEXTURE_2D); glDisable(GL_DEPTH_TEST);
+        glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, W, 0, Hh, -1, 1);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        if (fr++ % 6 == 0) {
+            _snprintf(l1, sizeof l1, "NYC Flight  -  %s", zone(px, pz));
+            _snprintf(l2, sizeof l2, "Altitude %d m   Speed %d m/s   %s", (int)py, (int)sv2, cruise ? "Cruise ON" : "");
+        }
+        text(14, Hh - 28, l1); text(14, Hh - 52, l2);
+        text(14, 16, "WASD move  Space/C up/down  Shift boost  F cruise  Drag mouse or arrows to look  Esc quit");
+        glEnable(GL_DEPTH_TEST);
+        SwapBuffers(dc);
+        Sleep(1);
+    }
+    wglMakeCurrent(NULL, NULL); wglDeleteContext(rc);
+    return 0;
+}
