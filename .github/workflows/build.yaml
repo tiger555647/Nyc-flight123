@@ -1,0 +1,26 @@
+name: Build NYC Flight
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW cross compilers
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+
+      - name: Build 64-bit exe
+        run: x86_64-w64-mingw32-gcc -O2 -std=gnu99 -mwindows -static -o nyc_flight_64.exe nyc_flight.c -lopengl32 -lgdi32 -luser32 -lm
+
+      - name: Build 32-bit exe
+        run: i686-w64-mingw32-gcc -O2 -std=gnu99 -mwindows -static -o nyc_flight_32.exe nyc_flight.c -lopengl32 -lgdi32 -luser32 -lm
+
+      - name: Upload exe files
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyc_flight
+          path: "*.exe"
