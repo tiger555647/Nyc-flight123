@@ -68,19 +68,30 @@ static void addbox(float x0, float z0, float x1, float z1, float y0, float y1, c
 }
 static void tower(float cx, float cz, const float *t, int n, const float *col) {
     float y = 1;
-    for (int i = 0; i < n; i++) { addbox(cx - t[i * 3], cz - t[i * 3 + 1], cx + t[i * 3], cz + t[i * 3 + 1], y, t[i * 3 + 2], col, 1, 1, 0, 0); y = t[i * 3 + 2]; }
+    float uo = R() * 8, vo = R();
+    for (int i = 0; i < n; i++) { addbox(cx - t[i * 3], cz - t[i * 3 + 1], cx + t[i * 3], cz + t[i * 3 + 1], y, t[i * 3 + 2], col, 1, 1, uo, vo); y = t[i * 3 + 2]; }
 }
 static void bcol(float *c) {
-    if (R() < .2f) { c[0] = .5f + R() * .15f; c[1] = .3f; c[2] = .26f; }
-    else { float g = .3f + .35f * R(); c[0] = g; c[1] = g + .03f; c[2] = g + .08f; }
+    float r = R();
+    if (r < .22f) { c[0] = .55f + R() * .15f; c[1] = .3f + R() * .06f; c[2] = .24f; }              /* brick */
+    else if (r < .5f) { float g = .4f + .3f * R(); c[0] = g * .75f; c[1] = g * .95f; c[2] = g + .15f; } /* glass */
+    else if (r < .65f) { float g = .62f + .2f * R(); c[0] = g; c[1] = g * .95f; c[2] = g * .82f; }     /* limestone */
+    else { float g = .3f + .35f * R(); c[0] = g; c[1] = g + .03f; c[2] = g + .08f; }                   /* concrete */
+}
+/* building with NYC-style setbacks and a spire on the tall ones */
+static void bld(float cx, float cz, float h, const float *c) {
+    if (h < 60) { addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, h, c, 1, 1, R() * 8, R()); }
+    else if (h < 200) { float t[6] = { 20, 15, h * .7f, 13, 10, h }; tower(cx, cz, t, 2, c); }
+    else { float t[12] = { 20, 15, h * .5f, 15, 11.5f, h * .75f, 9, 7, h * .93f, 2.5f, 2.5f, h }; tower(cx, cz, t, 4, c); }
 }
 static float lowmul = 1.f; /* height multiplier for outer-borough / Jersey City blocks */
 static float hgt(float x, float z, int low) {
     (void)x;
-    if (low) return lowmul * (12 + R() * R() * 90 + (R() < .05f ? R() * 160 : 0));
-    float a = (z - 200) / 450, b = (z + 3500) / 350;
+    if (low) return lowmul * (50 + R() * 90 + R() * R() * 160 + (R() < .1f ? R() * 250 : 0));
+    float a = (z - 200) / 650, b = (z + 3500) / 500;
     float m = expf(-a * a), d = expf(-b * b);
-    return 25 + R() * 60 + R() * R() * (620 * m + 560 * d) + (R() < .12f ? R() * 90 : 0);
+    float h = 90 + R() * 110 + (0.3f + R()) * (650 * m + 600 * d) + (R() < .15f ? R() * 150 : 0);
+    return h > 900 ? 900 : h;
 }
 static const float SPOTS[3][2] = { { 20, 0 }, { 60, 130 }, { -10, -3500 } };
 static int nearspot(float x, float z) {
@@ -99,7 +110,7 @@ static void region(float x0, float x1, float z0, float z1, float dens, float wob
             fquad(cx - 25, cz - 20, cx + 25, cz + 20, 1, GR, 1);
             if (R() > dens) continue;
             float c[3]; bcol(c);
-            addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, hgt(cx, cz, 1), c, 1, 1, R() * 8, R());
+            bld(cx, cz, hgt(cx, cz, 1), c);
         }
 }
 static void bridge(float xa, float xb, float z, float dy, const float *tx, int n, float th) {
@@ -121,11 +132,7 @@ static void build_world(void) {
         fquad(cx - 25, cz - 20, cx + 25, cz + 20, park ? 2.f : 1.f, park ? PK : GR, 1);
         if (park || nearspot(cx, cz)) continue;
         float c[3]; bcol(c);
-        float h = hgt(cx, cz, 0);
-        if (h > 130) { /* skyscraper with setbacks */
-            float t[9] = { 20, 15, h * .55f, 14, 11, h * .82f, 8, 6, h };
-            tower(cx, cz, t, 3, c);
-        } else addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, h, c, 1, 1, R() * 8, R());
+        bld(cx, cz, hgt(cx, cz, 0), c);
     }
     lowmul = 1.f;
     region(600, 2500, -3900, -300, .92f, 120);    /* Brooklyn */
@@ -136,9 +143,9 @@ static void build_world(void) {
     region(-1800, -600, -1500, 3000, .92f, 100);  /* Jersey City / New Jersey (taller) */
     lowmul = 1.f;
     /* landmarks */
-    const float esb[12] = { 18, 14, 150, 12, 9, 500, 6, 4.5f, 620, 1.5f, 1.5f, 740 };
-    const float chr[12] = { 12, 12, 300, 8, 8, 450, 4, 4, 520, 1, 1, 590 };
-    const float wtc[6] = { 15, 15, 720, 1.5f, 1.5f, 980 };
+    const float esb[12] = { 18, 14, 250, 12, 9, 800, 6, 4.5f, 1000, 1.5f, 1.5f, 1180 };
+    const float chr[12] = { 12, 12, 450, 8, 8, 700, 4, 4, 820, 1, 1, 920 };
+    const float wtc[6] = { 15, 15, 1100, 1.5f, 1.5f, 1500 };
     const float cesb[3] = { .78f, .76f, .7f }, cchr[3] = { .82f, .84f, .88f }, cwtc[3] = { .65f, .78f, .9f };
     tower(20, 0, esb, 4, cesb); tower(60, 130, chr, 4, cchr); tower(-10, -3500, wtc, 2, cwtc);
     const float bb[2] = { 400, 530 }, mb[2] = { 440, 550 }, qb[2] = { 430, 520 };
