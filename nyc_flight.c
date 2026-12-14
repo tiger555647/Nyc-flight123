@@ -189,7 +189,9 @@ static void build_world(void) {
     addbox(-462, -3982, -458, -3978, 30, 56, sg, 0, 1, 0, 0);
     addbox(-461, -3981, -459, -3979, 56, 64, st, 0, 0, 0, 0);
 }
+#define COLLISION 0 /* set to 1 to make buildings solid again */
 static int hit(float x, float y, float z) {
+    if (!COLLISION) { (void)x; (void)y; (void)z; return 0; }
     float lx = x * cA + z * sA, lz = -x * sA + z * cA;
     if (lx > -2300 && lx < 3400 && lz > -5100 && lz < 6200)
         for (int i = 0; i < nb; i++) { const Bx *b = &BXs[i]; if (y < b->y1 && lx > b->x0 && lx < b->x1 && lz > b->z0 && lz < b->z1) return 1; }
