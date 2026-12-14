@@ -93,11 +93,46 @@ static void roof(float cx, float cz, float h) {
     float ox = (R() - .5f) * 20, oz = (R() - .5f) * 14;
     addbox(cx + ox - 9, cz + oz - 6, cx + ox + 9, cz + oz + 6, h, h + 5 + R() * 7, rc, 0, 0, 0, 0);
 }
-/* building with NYC-style setbacks and a spire on the tall ones */
+/* round tower (14-sided prism) */
+static void cyl(float cx, float cz, float r, float y0, float y1, const float *c, float uo, float vo) {
+    const int N = 14;
+    for (int i = 0; i < N; i++) {
+        float a0 = i * 2.f * PI / N, a1 = (i + 1) * 2.f * PI / N, am = (a0 + a1) * .5f;
+        float x0 = cx + r * cosf(a0), z0 = cz + r * sinf(a0), x1 = cx + r * cosf(a1), z1 = cz + r * sinf(a1), rx, rz;
+        rotp(cosf(am), sinf(am), &rx, &rz);
+        float d = rx * .424f + rz * .318f, l = .6f + .7f * (d > 0 ? d : 0), len = r * (a1 - a0);
+        float u0 = uo + i * len / 28.f, u1 = u0 + len / 28.f, v0 = vo + y0 / 30.4f, v1 = vo + y1 / 30.4f;
+        float lo = l * (.5f + .5f * fminf(y0 / 100.f, 1.f)), lh = l * (.5f + .5f * fminf(y1 / 100.f, 1.f));
+        sv(x0, y0, z0, c, lo, u0, v0); sv(x1, y0, z1, c, lo, u1, v0); sv(x1, y1, z1, c, lh, u1, v1);
+        sv(x0, y0, z0, c, lo, u0, v0); sv(x1, y1, z1, c, lh, u1, v1); sv(x0, y1, z0, c, lh, u0, v1);
+        fv(cx, y1, cz, c, .9f); fv(x0, y1, z0, c, .9f); fv(x1, y1, z1, c, .9f);
+    }
+}
+/* one textured box with random window offset */
+static void tier(float cx, float cz, float hx, float hz, float y0, float y1, const float *c) {
+    addbox(cx - hx, cz - hz, cx + hx, cz + hz, y0, y1, c, 1, 1, R() * 8, R());
+}
+/* many different building models, picked at random by height class */
 static void bld(float cx, float cz, float h, const float *c) {
-    if (h < 60) { addbox(cx - 34, cz - 31, cx + 34, cz + 31, 1, h, c, 1, 1, R() * 8, R()); roof(cx, cz, h); }
-    else if (h < 200) { float t[6] = { 34, 31, h * .7f, 24, 22, h }; tower(cx, cz, t, 2, c); roof(cx, cz, h); }
-    else { float t[12] = { 34, 31, h * .5f, 27, 24, h * .75f, 17, 15, h * .93f, 4, 4, h }; tower(cx, cz, t, 4, c); }
+    float k = R(), fx = .6f + .4f * R(), fz = .6f + .4f * R(), hx = 34 * fx, hz = 31 * fz;
+    if (h < 60) {
+        if (k < .5f) { tier(cx, cz, hx, hz, 1, h, c); roof(cx, cz, h); }
+        else if (k < .75f) { /* L-shape */
+            tier(cx, cz - 17, 34, 14, 1, h, c); tier(cx - 19, cz + 14, 15, 17, 1, h * .7f, c); roof(cx, cz - 17, h);
+        } else cyl(cx, cz, 26 + 8 * fx, 1, h, c, R() * 8, R());
+    } else if (h < 200) {
+        if (k < .2f) { float t[6] = { 34, 31, h * .7f, 24, 22, h }; tower(cx, cz, t, 2, c); roof(cx, cz, h); }
+        else if (k < .4f) { tier(cx, cz, 34, 31, 1, 26, c); tier(cx, cz, hx * .6f, hz * .6f, 26, h, c); roof(cx, cz, h); }
+        else if (k < .58f) { cyl(cx, cz, 30, 1, h, c, R() * 8, R()); cyl(cx, cz, 17, h, h + 22, c, R() * 8, R()); }
+        else if (k < .78f) { tier(cx - 18, cz, 16, 31, 1, h, c); tier(cx + 18, cz, 16, 31, 1, h * (.45f + .4f * R()), c); roof(cx - 18, cz, h); }
+        else { tier(cx, cz, hx, hz, 1, h, c); roof(cx, cz, h); }
+    } else {
+        if (k < .2f) { float t[12] = { 34, 31, h * .5f, 27, 24, h * .75f, 17, 15, h * .93f, 4, 4, h }; tower(cx, cz, t, 4, c); }
+        else if (k < .4f) { tier(cx, cz, 34, 31, 1, 38, c); tier(cx, cz, 17 + 5 * fx, 15 + 5 * fz, 38, h * .97f, c); tier(cx, cz, 2.5f, 2.5f, h * .97f, h * 1.08f, c); }
+        else if (k < .58f) { tier(cx, cz, 34, 31, 1, 32, c); tier(cx - 19, cz, 14, 24, 32, h, c); tier(cx + 19, cz, 14, 24, 32, h * .85f, c); }
+        else if (k < .76f) { cyl(cx, cz, 30, 1, h * .7f, c, R() * 8, R()); cyl(cx, cz, 22, h * .7f, h * .92f, c, R() * 8, R()); cyl(cx, cz, 3.5f, h * .92f, h * 1.05f, c, 0, 0); }
+        else { tier(cx, cz, 28, 26, 1, h * .78f, c); tier(cx, cz, 22, 20, h * .78f, h * .88f, c); tier(cx, cz, 15, 13, h * .88f, h * .94f, c); tier(cx, cz, 8, 7, h * .94f, h * .98f, c); tier(cx, cz, 2, 2, h * .98f, h * 1.06f, c); }
+    }
 }
 static float lowmul = 1.f; /* height multiplier for outer-borough / Jersey City blocks */
 static float hgt(float x, float z, int low) {
