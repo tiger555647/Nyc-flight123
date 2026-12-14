@@ -90,14 +90,14 @@ static void bcol(float *c) {
 /* rooftop mechanical box / water-tank block */
 static void roof(float cx, float cz, float h) {
     const float rc[3] = { .55f, .52f, .47f };
-    float ox = (R() - .5f) * 10, oz = (R() - .5f) * 6;
-    addbox(cx + ox - 5, cz + oz - 3.5f, cx + ox + 5, cz + oz + 3.5f, h, h + 5 + R() * 6, rc, 0, 0, 0, 0);
+    float ox = (R() - .5f) * 20, oz = (R() - .5f) * 14;
+    addbox(cx + ox - 9, cz + oz - 6, cx + ox + 9, cz + oz + 6, h, h + 5 + R() * 7, rc, 0, 0, 0, 0);
 }
 /* building with NYC-style setbacks and a spire on the tall ones */
 static void bld(float cx, float cz, float h, const float *c) {
-    if (h < 60) { addbox(cx - 20, cz - 15, cx + 20, cz + 15, 1, h, c, 1, 1, R() * 8, R()); roof(cx, cz, h); }
-    else if (h < 200) { float t[6] = { 20, 15, h * .7f, 13, 10, h }; tower(cx, cz, t, 2, c); roof(cx, cz, h); }
-    else { float t[12] = { 20, 15, h * .5f, 15, 11.5f, h * .75f, 9, 7, h * .93f, 2.5f, 2.5f, h }; tower(cx, cz, t, 4, c); }
+    if (h < 60) { addbox(cx - 34, cz - 31, cx + 34, cz + 31, 1, h, c, 1, 1, R() * 8, R()); roof(cx, cz, h); }
+    else if (h < 200) { float t[6] = { 34, 31, h * .7f, 24, 22, h }; tower(cx, cz, t, 2, c); roof(cx, cz, h); }
+    else { float t[12] = { 34, 31, h * .5f, 27, 24, h * .75f, 17, 15, h * .93f, 4, 4, h }; tower(cx, cz, t, 4, c); }
 }
 static float lowmul = 1.f; /* height multiplier for outer-borough / Jersey City blocks */
 static float hgt(float x, float z, int low) {
@@ -110,23 +110,23 @@ static float hgt(float x, float z, int low) {
 }
 static const float SPOTS[3][2] = { { 20, 0 }, { 60, 130 }, { -10, -3500 } };
 static int nearspot(float x, float z) {
-    for (int i = 0; i < 3; i++) if (fabsf(SPOTS[i][0] - x) < 35 && fabsf(SPOTS[i][1] - z) < 30) return 1;
+    for (int i = 0; i < 3; i++) if (fabsf(SPOTS[i][0] - x) < 70 && fabsf(SPOTS[i][1] - z) < 70) return 1;
     return 0;
 }
 static const float GR[3] = { .13f, .13f, .15f }, PK[3] = { .18f, .42f, .2f }, SW[3] = { .55f, .54f, .5f };
 /* one city block: dark asphalt streets around a lighter sidewalk lot (no overlapping quads) */
 static void lot(float cx, float cz) {
-    fquad(cx - 25, cz - 20, cx + 25, cz - 16, 1, GR, 1);
-    fquad(cx - 25, cz + 16, cx + 25, cz + 20, 1, GR, 1);
-    fquad(cx - 25, cz - 16, cx - 21, cz + 16, 1, GR, 1);
-    fquad(cx + 21, cz - 16, cx + 25, cz + 16, 1, GR, 1);
-    fquad(cx - 21, cz - 16, cx + 21, cz + 16, 1, SW, 1);
+    fquad(cx - 40, cz - 40, cx + 40, cz - 36, 1, GR, 1);
+    fquad(cx - 40, cz + 36, cx + 40, cz + 40, 1, GR, 1);
+    fquad(cx - 40, cz - 36, cx - 36, cz + 36, 1, GR, 1);
+    fquad(cx + 36, cz - 36, cx + 40, cz + 36, 1, GR, 1);
+    fquad(cx - 36, cz - 36, cx + 36, cz + 36, 1, SW, 1);
 }
 
 /* outer-borough low-rise grid with a wobbly coastline */
 static void region(float x0, float x1, float z0, float z1, float dens, float wob) {
-    for (float cx = ceilf(x0 / 50) * 50 + 25; cx < x1; cx += 50)
-        for (float cz = ceilf(z0 / 40) * 40 + 20; cz < z1; cz += 40) {
+    for (float cx = ceilf(x0 / 80) * 80 + 40; cx < x1; cx += 80)
+        for (float cz = ceilf(z0 / 80) * 80 + 40; cz < z1; cz += 80) {
             float de = fminf(fminf(cx - x0, x1 - cx), fminf(cz - z0, z1 - cz));
             float ins = wob * (.6f + .4f * sinf(cz * .0021f + cx * .0007f)) + wob * .5f * sinf(cx * .0031f + 1.7f);
             if (de < ins) continue;
@@ -147,15 +147,15 @@ static void build_world(void) {
     fraw(-15000, 0, 15000, water); fraw(15000, 0, 15000, water); fraw(15000, 0, -15000, water);
     fraw(-15000, 0, 15000, water); fraw(15000, 0, -15000, water); fraw(-15000, 0, -15000, water);
     /* Manhattan: 800 x 8000 */
-    for (int i = -8; i < 8; i++) for (int j = -100; j < 100; j++) {
-        float cx = i * 50 + 25.f, cz = j * 40 + 20.f;
+    for (int i = -6; i < 6; i++) for (int j = -51; j < 51; j++) {
+        float cx = i * 80 + 40.f, cz = j * 80 + 40.f;
         float hw = cz < -3200 ? 400 * (.45f + .55f * (cz + 4000) / 800) : 400;
         if (fabsf(cx) > hw - 10) continue;
         int park = cz > 520 && cz < 1500 && fabsf(cx) < 150;
         if (park) {
-            fquad(cx - 25, cz - 20, cx + 25, cz + 20, 2.f, PK, 1);
+            fquad(cx - 40, cz - 40, cx + 40, cz + 40, 2.f, PK, 1);
             for (int k = 0; k < 3; k++) { /* park trees */
-                float tx = cx - 18 + R() * 36, tz = cz - 14 + R() * 28, tc[3] = { .08f + R() * .1f, .3f + R() * .2f, .1f };
+                float tx = cx - 32 + R() * 64, tz = cz - 32 + R() * 64, tc[3] = { .08f + R() * .1f, .3f + R() * .2f, .1f };
                 addbox(tx - 3, tz - 3, tx + 3, tz + 3, 2, 10 + R() * 10, tc, 0, 0, 0, 0);
             }
         } else lot(cx, cz);
@@ -172,9 +172,9 @@ static void build_world(void) {
     region(-1800, -600, -1500, 3000, .92f, 100);  /* Jersey City / New Jersey (taller) */
     lowmul = 1.f;
     /* landmarks */
-    const float esb[12] = { 18, 14, 250, 12, 9, 800, 6, 4.5f, 1000, 1.5f, 1.5f, 1180 };
-    const float chr[12] = { 12, 12, 450, 8, 8, 700, 4, 4, 820, 1, 1, 920 };
-    const float wtc[6] = { 15, 15, 1100, 1.5f, 1.5f, 1500 };
+    const float esb[12] = { 32, 26, 250, 21, 16, 800, 10, 8, 1000, 2.5f, 2.5f, 1180 };
+    const float chr[12] = { 22, 22, 450, 14, 14, 700, 7, 7, 820, 1.5f, 1.5f, 920 };
+    const float wtc[6] = { 28, 28, 1100, 2.5f, 2.5f, 1500 };
     const float cesb[3] = { .78f, .76f, .7f }, cchr[3] = { .82f, .84f, .88f }, cwtc[3] = { .65f, .78f, .9f };
     cursty = 0;
     tower(20, 0, esb, 4, cesb); tower(60, 130, chr, 4, cchr); tower(-10, -3500, wtc, 2, cwtc);
@@ -275,11 +275,11 @@ static void compile_lists(GLuint base) {
 static void gen_chunk(int ci, int cj) {
     unsigned int h = (unsigned)ci * 73856093u ^ (unsigned)cj * 19349663u ^ 0x9E3779B9u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
     rs = h % 2147483646u + 1;
-    for (int a = 0; a < 16; a++) for (int b = 0; b < 20; b++) {
-        float cx = ci * CHS + 25.f + a * 50, cz = cj * CHS + 20.f + b * 40;
+    for (int a = 0; a < 10; a++) for (int b = 0; b < 10; b++) {
+        float cx = ci * CHS + 40.f + a * 80, cz = cj * CHS + 40.f + b * 80;
         if (sinf(cx * .0041f + 1.f) * sinf(cz * .0047f + .5f) > .9f) { /* park */
-            fquad(cx - 25, cz - 20, cx + 25, cz + 20, 2.f, PK, 1);
-            if (R() < .6f) { float tc[3] = { .1f, .3f + R() * .2f, .1f }; addbox(cx - 3, cz - 3, cx + 3, cz + 3, 2, 10 + R() * 10, tc, 0, 0, 0, 0); }
+            fquad(cx - 40, cz - 40, cx + 40, cz + 40, 2.f, PK, 1);
+            if (R() < .6f) { float tc[3] = { .1f, .3f + R() * .2f, .1f }; addbox(cx - 4, cz - 4, cx + 4, cz + 4, 2, 10 + R() * 10, tc, 0, 0, 0, 0); }
             continue;
         }
         lot(cx, cz);
